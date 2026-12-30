@@ -88,6 +88,8 @@ old code, and windows talk to whichever daemon is running.
 | `src/now.rs` | what the window and the mini player share: `Now` (connection, state, lyrics, colors), widgets, mouse zones (`Hit`), player keys, text fitting |
 | `src/tui.rs` | the full window: `App`, views, popups, keys, mouse |
 | `src/mini.rs` | the mini player and `musex tmux` |
+| `docs/THEMES.md` | guide for theme creators; keep it in step with `theme.rs`, including the messages it quotes |
+| `examples/lagoon.theme` | the guide's example, checked by a test. Its link is public, so do not move it |
 | `tools/harness.sh` | drives the real player in isolation, see [Testing](#testing) |
 | `tools/cast-status.py` | shows whether a Cast device is in use |
 
@@ -371,6 +373,7 @@ All of this was built on 2026-12-30 or shortly before, before the repository's f
 8. First public release: license, this file, `tools/`.
 9. Theme folders, installing community themes, 15 new official themes (retro, phosphor, arcade,
    five cyberpunk ones and others); text colors derived from the background when missing.
+10. Guide for theme creators and an example theme.
 
 ## Origins and license
 

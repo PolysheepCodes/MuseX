@@ -523,26 +523,46 @@ mod tests {
 
     #[test]
     fn built_in_themes_are_valid_readable_and_survive_copying() {
-        let rgb = |c| if let Color::Rgb(r, g, b) = c { Some((r, g, b)) } else { None };
         for (i, (_, name, text)) in BUILT_IN.iter().enumerate() {
             assert!(BUILT_IN[..i].iter().all(|t| t.1 != *name) && slug(name).as_deref() == Ok(name), "{name}");
             let t = parse(text).unwrap_or_else(|e| panic!("{name}: {e}"));
             assert_eq!(parse(&write(&t)).unwrap(), t, "{name}");
-            let back = rgb(t.background).unwrap_or((24, 24, 24));
-            for (what, c, on, min) in [
-                ("accent", t.accent, back, 4.5),
-                ("text", t.text, back, 7.0),
-                ("soft", t.soft, back, 4.5),
-                ("dim", t.dim, back, 2.5),
-                ("warning", t.warning, back, 4.5),
-                ("heart", t.heart, back, 3.0),
-                ("selected", t.selected, rgb(t.accent).unwrap_or((255, 255, 255)), 4.5),
-            ] {
-                if let Some(c) = rgb(c) {
-                    let have = contrast(c, on);
-                    assert!(have >= min, "{name}: {what} has contrast {have:.1}, needs {min}");
-                }
+            readable(name, &t);
+        }
+    }
+
+    fn readable(name: &str, t: &Theme) {
+        let rgb = |c| if let Color::Rgb(r, g, b) = c { Some((r, g, b)) } else { None };
+        let back = rgb(t.background).unwrap_or((24, 24, 24));
+        for (what, c, on, min) in [
+            ("accent", t.accent, back, 4.5),
+            ("text", t.text, back, 7.0),
+            ("soft", t.soft, back, 4.5),
+            ("dim", t.dim, back, 2.5),
+            ("warning", t.warning, back, 4.5),
+            ("heart", t.heart, back, 3.0),
+            ("selected", t.selected, rgb(t.accent).unwrap_or((255, 255, 255)), 4.5),
+        ] {
+            if let Some(c) = rgb(c) {
+                let have = contrast(c, on);
+                assert!(have >= min, "{name}: {what} has contrast {have:.1}, needs {min}");
             }
+        }
+    }
+
+    #[test]
+    fn the_guide_is_right() {
+        let (example, guide) = (include_str!("../examples/lagoon.theme"), include_str!("../docs/THEMES.md"));
+        assert!(guide.contains(example), "the example in the guide differs from its file");
+        let (t, author) = parse_all(example).unwrap();
+        assert_eq!(author, "PolysheepCodes");
+        readable("lagoon", &t);
+        for c in ["#f80", "208", "none", "cyan", "darkgray", "lightmagenta"] {
+            parse(&format!("accent = {c}")).unwrap();
+        }
+        for (bad, message) in [("accent = #ff88", "'#ff88' is not a color"), ("acent = red", "unknown setting 'acent'"), ("bars = red", "bars needs three colors")] {
+            let e = parse(bad).unwrap_err();
+            assert!(e.contains(message) && guide.contains(message), "{e}");
         }
     }
 

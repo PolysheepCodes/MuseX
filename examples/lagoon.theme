@@ -1,0 +1,29 @@
+# Lagoon: warm coral on deep water. The example from docs/THEMES.md.
+author = PolysheepCodes
+
+# highlights, selection, progress bar
+accent = #ff8f70
+
+# normal text
+text = #e6f4f1
+
+# artists and other secondary text
+soft = #9cc5c9
+
+# borders, hints, times
+dim = #4f7f8c
+
+# text on the highlighted row
+selected = #101010
+
+# none would keep the terminal's own
+background = #0b1f2a
+
+# messages
+warning = #ffd47a
+
+# liked songs
+heart = #ff5d73
+
+# visualizer: bottom, middle, top
+bars = #1b7f8c #3fd0c9 #ff8f70

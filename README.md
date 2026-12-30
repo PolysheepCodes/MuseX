@@ -112,23 +112,21 @@ Enter, a click or the left and right arrows open and close them:
 - **Community**: made by others and installed by you
 - **Custom**: your own
 
-The first row turns on
-colors from the cover art, which change with every song and go on top of any theme. The same
-from the command line: `musex theme`, `musex theme nord`, `musex theme cover on`.
+The first row turns on colors from the cover art, which change with every song and go on top of
+any theme. The same from the command line: `musex theme`, `musex theme nord`,
+`musex theme cover on`.
 
-To make your own, press `n` in the picker on the theme to start from, or run
-`musex theme new NAME [BASE]`. This creates `~/.config/musex/themes/NAME.theme`, a commented
-text file. An open player shows changes each time you save it. One line is enough, the rest is
-chosen to match:
+To make your own, press `n` in the picker on the theme to start from. This creates a text file in
+`~/.config/musex/themes/`, and an open player shows changes each time you save it. One line is
+enough, the rest is chosen to match:
 
     accent = #ff8800
 
-If you set a background too, missing text colors are chosen to be readable on it.
-
-To share a theme, share its file, for example on GitHub. An `author = NAME` line shows who made
-it. To install one, press `i` in the picker and paste a link or file path, or run
+To install a theme someone shared, press `i` and paste its link, or run
 `musex theme install LINK`. Themes contain only colors, so installing one cannot run anything.
-`musex theme remove NAME` removes it again.
+
+**[The theme guide](docs/THEMES.md)** has all colors, a full example, and how to share your themes
+so that others can install them.
 
 ## How it works
 
