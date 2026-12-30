@@ -104,7 +104,15 @@ its background process runs, so add `musex receive on` to your autostart if you 
 
 ## Themes
 
-`T` opens the theme picker, with a live preview as you move through it. Its first row turns on
+`T` opens the theme picker, with a live preview as you move through it. Themes are in folders;
+Enter, a click or the left and right arrows open and close them:
+
+- **Defaults**: well-known terminal color schemes (catppuccin, dracula, gruvbox, nord, tokyo-night)
+- **MuseX Official**: made for MuseX, such as purple, retro, arcade, vaporwave and five cyberpunk ones
+- **Community**: made by others and installed by you
+- **Custom**: your own
+
+The first row turns on
 colors from the cover art, which change with every song and go on top of any theme. The same
 from the command line: `musex theme`, `musex theme nord`, `musex theme cover on`.
 
@@ -115,7 +123,12 @@ chosen to match:
 
     accent = #ff8800
 
-To share a theme, share its file.
+If you set a background too, missing text colors are chosen to be readable on it.
+
+To share a theme, share its file, for example on GitHub. An `author = NAME` line shows who made
+it. To install one, press `i` in the picker and paste a link or file path, or run
+`musex theme install LINK`. Themes contain only colors, so installing one cannot run anything.
+`musex theme remove NAME` removes it again.
 
 ## How it works
 

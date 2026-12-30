@@ -43,6 +43,8 @@ Control (for scripts and hotkeys)
   musex receive on | off    let the YouTube Music phone app play here
   musex theme [NAME]        list color themes, or switch to one
   musex theme new NAME [BASE]   make your own, starting from a copy of BASE
+  musex theme install FILE|LINK [NAME]   add a theme someone else made
+  musex theme remove NAME   remove an installed theme
   musex theme cover on|off  take the colors from the cover art
   musex cache [MB | clear]  size limit of the song cache (0 turns it off)
   musex status              one line, usable in a status bar
@@ -180,9 +182,14 @@ fn theme_cmd(args: &[&str]) -> Result<(), String> {
         [] => {
             let s = if client::running() { client::send_once(&[])? } else { State::default() };
             let now = if s.theme.is_empty() { theme::DEFAULT } else { &s.theme };
-            for n in theme::names() {
-                let note = theme::load(&n).err().map(|e| format!("  ({e})")).unwrap_or_default();
-                println!("{} {n}{note}", if n == now { "●" } else { " " });
+            let all = theme::all();
+            for f in theme::Folder::ALL {
+                println!("{}", f.title());
+                for t in all.iter().filter(|t| t.folder == f) {
+                    let by = if t.author.is_empty() { String::new() } else { format!(" by {}", t.author) };
+                    let note = t.theme.as_ref().err().map(|e| format!("  ({e})")).unwrap_or_default();
+                    println!("  {} {}{by}{note}", if t.name == now { "●" } else { " " }, t.name);
+                }
             }
         }
         ["cover", on @ ("on" | "off")] => {
@@ -190,6 +197,18 @@ fn theme_cmd(args: &[&str]) -> Result<(), String> {
             println!("colors from the cover art are {on}");
         }
         ["cover", ..] => return Err("use `musex theme cover on` or `musex theme cover off`".into()),
+        ["install", from, name @ ..] => {
+            let n = theme::install(from, name.first().copied())?;
+            println!("installed {n}; use it with: musex theme {n}");
+        }
+        ["remove", name] => {
+            theme::remove(name)?;
+            println!("removed {name}");
+            if client::running() && client::send_once(&[])?.theme == *name {
+                client::send_once(&[Cmd::Theme(String::new())])?;
+            }
+        }
+        ["install" | "remove", ..] => return Err("use `musex theme install FILE|LINK [NAME]` or `musex theme remove NAME`".into()),
         ["new"] => return Err("give it a name: musex theme new NAME".into()),
         ["new", name, base @ ..] => {
             let n = theme::create(name, base.first().copied().unwrap_or(theme::DEFAULT))?;

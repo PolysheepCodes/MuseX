@@ -189,6 +189,16 @@ song ids; titles come from `Ytm::songs`.
 
 ### Themes (`theme.rs`)
 
+Themes are grouped by `Folder`: `Defaults` (known terminal schemes) and `Official` (made for
+MuseX) are in `BUILT_IN`; `Community` is `themes/community/`, filled by `install`; `Custom` is
+`themes/` itself. A name identifies one theme across all folders, since only the name is stored
+in the state: `create` and `install` refuse names in use, and files that clash are not listed.
+Installing takes a local file or an https link (GitHub page links are turned into raw ones),
+at most 64 KB, and saves only what parses as a theme. `author` is shown in the picker with
+control characters removed. In the picker, rows are computed by `theme_rows` from the list and
+the open folders; `sel` counts those rows. The picker keeps a fixed height, because a centered
+popup that grows would move the folders away from the mouse.
+
 Built-in and user themes share one text format, `key = color`. Keys: `accent`, `text`, `soft`,
 `dim`, `selected`, `background`, `warning`, `heart`, and `bars` with three colors. Missing keys
 are derived. The current theme is a global read by all widgets; use `accent()`, `dim()`,
@@ -215,7 +225,8 @@ check all three places before choosing a key.
 | Path (XDG variables are respected) | Contents |
 | --- | --- |
 | `~/.config/musex/cookies.txt` | login, 0600. Equivalent to a password. Comment lines hold the account number and brand channel |
-| `~/.config/musex/themes/*.theme` | the user's themes |
+| `~/.config/musex/themes/*.theme` | the user's own themes (Custom) |
+| `~/.config/musex/themes/community/*.theme` | installed themes |
 | `~/.config/musex/cache_mb` | cache limit; 1024 if missing |
 | `~/.local/state/musex/state.json` | queue, position, volume and all settings (`Saved` in `daemon.rs`) |
 | `~/.local/state/musex/lyrics/<id>.json` | chosen lyrics and timing shift |
@@ -286,7 +297,7 @@ accepted: these values are few and short-lived.
 | Downloads, cache, offline start | running program with the network disabled |
 | Casting: play, pause, seek, volume, next song, handing back | real Google TV with fixed volume |
 | Phone to MuseX | by the owner with a real phone |
-| Themes, live editing, cover colors | running program with screenshots |
+| Themes, folders, installing from a file, live editing, cover colors | running program with screenshots |
 
 Measured before downloads, casting and themes were added: daemon about 11 MB and 0.8% CPU
 while playing, window about 6 MB and 4% with the visualizer, nothing measurable when paused.
@@ -320,6 +331,8 @@ than the one used (1.100), although 1.89 should do; anything but Arch Linux.
 - When a third-party endpoint refuses a request, read the response body. The 403 of the lounge
   API stated its reason; guessing from the status code alone suggested the wrong one.
 - Ratatui: a style on a `Line` does not override colors set on its spans.
+- `aha` draws default-colored text on a custom background as gray blocks. That is not a MuseX bug;
+  check with `tmux capture-pane -e`.
 
 ## Recipes
 
@@ -329,7 +342,8 @@ a key in `tui.rs` with an entry in `HELP`, and a subcommand with help text in `m
 **Add a remembered setting:** field in `Saved`, `Player` and `State`, filled in `run`, `save`
 and `state`.
 
-**Add a theme:** one line in `BUILT_IN` (`theme.rs`). A test checks syntax and contrast.
+**Add a theme:** one line in `BUILT_IN` (`theme.rs`) with its folder. A test checks syntax, unique
+names and the contrast of every color.
 
 **Add a lyrics source:** a function returning `Vec<Found>`, used in `automatic` and `search`.
 
@@ -355,6 +369,8 @@ All of this was built on 2026-12-30 or shortly before, before the repository's f
 6. Phone connection adapted to YouTube's new screen secret; name shown as "MuseX - hostname".
 7. Themes, colors from cover art, user themes; readable highlighted row.
 8. First public release: license, this file, `tools/`.
+9. Theme folders, installing community themes, 15 new official themes (retro, phosphor, arcade,
+   five cyberpunk ones and others); text colors derived from the background when missing.
 
 ## Origins and license
 

@@ -3,7 +3,7 @@ use crate::lyrics::{self, Found};
 use crate::model::*;
 use crate::now::*;
 use crate::store;
-use crate::theme::{self, Theme};
+use crate::theme::{self, Folder};
 use crate::ytm::{Cont, Filter, MAX_ITEMS, Page, Source};
 use ratatui::Frame;
 use ratatui::crossterm::event::{DisableBracketedPaste, EnableBracketedPaste, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -44,7 +44,7 @@ const HELP: &[(&str, &str)] = &[
     ("J  K", "scroll unsynced lyrics"),
     ("tab  esc", "switch column / go back"),
     ("m", "actions for the selected item (or right click)"),
-    ("T", "color themes, colors from cover art, make your own"),
+    ("T", "themes: choose, install, make your own, use cover art"),
     ("H  M", "YouTube history / mouse on or off"),
     ("ctrl-r", "reload"),
     ("q  Q", "close window, music continues / stop all"),
@@ -106,10 +106,35 @@ enum Popup {
     /// `found` is None while searching.
     Lyrics { song: Item, query: String, typing: bool, found: Option<Vec<Found>>, sel: usize },
     /// `found` is None while searching.
-    /// The first row is the cover art switch.
-    Themes { list: Vec<(String, Result<Theme, String>)>, sel: usize },
+    /// `sel` counts the rows of `theme_rows`; `open` says which folders show their content.
+    Themes { list: Vec<theme::Entry>, open: [bool; 4], sel: usize },
+    InstallTheme { from: String },
     NewTheme { name: String, base: String },
     Devices { found: Option<Result<Vec<Device>, String>>, sel: usize },
+}
+
+/// A line of the theme picker; numbers are positions in `Folder::ALL` and the list of themes.
+#[derive(Clone, Copy, PartialEq)]
+enum ThemeRow {
+    Cover,
+    Folder(usize),
+    Theme(usize),
+    Hint(usize),
+}
+
+fn theme_rows(list: &[theme::Entry], open: &[bool; 4]) -> Vec<ThemeRow> {
+    let mut v = vec![ThemeRow::Cover];
+    for (f, folder) in Folder::ALL.into_iter().enumerate() {
+        v.push(ThemeRow::Folder(f));
+        if open[f] {
+            let before = v.len();
+            v.extend(list.iter().enumerate().filter(|t| t.1.folder == folder).map(|t| ThemeRow::Theme(t.0)));
+            if v.len() == before {
+                v.push(ThemeRow::Hint(f));
+            }
+        }
+    }
+    v
 }
 
 struct App {
@@ -243,8 +268,18 @@ impl App {
             Ui::Cover(id, c) => self.now.on_cover(id, c),
             Ui::ThemeFile => {
                 self.now.load_theme();
+                if let Some(Popup::Themes { list, .. }) = &mut self.popup {
+                    *list = theme::all();
+                }
                 self.preview();
             }
+            Ui::Installed(Ok(n)) => {
+                self.now.say(format!("installed {n}"));
+                self.now.send(Cmd::Theme(n));
+                // It may have been in use already, with other colors.
+                self.now.load_theme();
+            }
+            Ui::Installed(Err(e)) => self.now.say(e),
             Ui::Devices(r) => {
                 if let Some(Popup::Devices { found, .. }) = &mut self.popup {
                     *found = Some(r);
@@ -294,6 +329,7 @@ impl App {
         match &mut self.popup {
             Some(Popup::NewPlaylist { name, .. } | Popup::Rename { name, .. } | Popup::NewTheme { name, .. }) => Some(name),
             Some(Popup::Lyrics { query, typing: true, .. }) => Some(query),
+            Some(Popup::InstallTheme { from }) => Some(from),
             Some(_) => None,
             None => self.typing.then_some(&mut self.query),
         }
@@ -458,21 +494,69 @@ impl App {
     }
 
     fn themes(&mut self) {
-        let list: Vec<_> = theme::names().into_iter().map(|n| (n.clone(), theme::load(&n))).collect();
+        let list = theme::all();
         let name = if self.now.st.theme.is_empty() { theme::DEFAULT } else { &self.now.st.theme };
-        let sel = list.iter().position(|t| t.0 == name).map_or(0, |i| i + 1);
-        self.popup = Some(Popup::Themes { list, sel });
+        // Start at the theme in use, with only its folder open.
+        let at = list.iter().position(|t| t.name == name);
+        let mut open = [false; 4];
+        if let Some(f) = at.and_then(|i| Folder::ALL.iter().position(|f| *f == list[i].folder)) {
+            open[f] = true;
+        }
+        let sel = at.and_then(|i| theme_rows(&list, &open).iter().position(|r| *r == ThemeRow::Theme(i))).unwrap_or(0);
+        self.popup = Some(Popup::Themes { list, open, sel });
     }
 
     /// While choosing, show the highlighted theme as it is, without cover colors.
     fn preview(&mut self) {
-        match &self.popup {
-            Some(Popup::Themes { list, sel }) => match sel.checked_sub(1).and_then(|i| list.get(i)) {
-                Some((_, Ok(t))) => theme::set(*t),
-                _ => self.now.colors(),
-            },
-            _ => self.now.colors(),
+        if let Some(Popup::Themes { list, open, sel }) = &self.popup
+            && let Some(ThemeRow::Theme(i)) = theme_rows(list, open).get(*sel)
+            && let Ok(t) = list[*i].theme
+        {
+            return theme::set(t);
         }
+        self.now.colors();
+    }
+
+    fn theme_key(&mut self, code: KeyCode, list: Vec<theme::Entry>, mut open: [bool; 4], mut sel: usize) {
+        let rows = theme_rows(&list, &open);
+        let row = rows[sel.min(rows.len() - 1)];
+        let folder = rows[..=sel.min(rows.len() - 1)].iter().rposition(|r| matches!(r, ThemeRow::Folder(_)));
+        match (code, row) {
+            (KeyCode::Char('j') | KeyCode::Down, _) => sel = (sel + 1) % rows.len(),
+            (KeyCode::Char('k') | KeyCode::Up, _) => sel = (sel + rows.len() - 1) % rows.len(),
+            (KeyCode::Enter | KeyCode::Char(' '), ThemeRow::Cover) => self.now.send(Cmd::CoverColors(None)),
+            (KeyCode::Enter | KeyCode::Char(' '), ThemeRow::Folder(f)) => open[f] = !open[f],
+            (KeyCode::Right | KeyCode::Char('l'), ThemeRow::Folder(f)) => open[f] = true,
+            // From anywhere inside a folder: close it and stay on it.
+            (KeyCode::Left | KeyCode::Char('h'), _) => {
+                if let Some((at, ThemeRow::Folder(f))) = folder.map(|i| (i, rows[i])) {
+                    (open[f], sel) = (false, at);
+                }
+            }
+            (KeyCode::Enter, ThemeRow::Theme(i)) => match &list[i].theme {
+                Ok(_) => {
+                    let name = list[i].name.clone();
+                    if name == self.now.st.theme {
+                        self.now.colors();
+                    }
+                    return self.now.send(Cmd::Theme(name));
+                }
+                Err(e) => self.now.say(e.clone()),
+            },
+            (KeyCode::Char('n'), _) => {
+                let base = if let ThemeRow::Theme(i) = row { list[i].name.clone() } else { self.now.st.theme.clone() };
+                self.popup = Some(Popup::NewTheme { name: String::new(), base });
+                return;
+            }
+            (KeyCode::Char('i'), _) => {
+                self.popup = Some(Popup::InstallTheme { from: String::new() });
+                return self.now.colors();
+            }
+            (KeyCode::Esc | KeyCode::Char('q' | 'T'), _) => return self.now.colors(),
+            _ => {}
+        }
+        self.popup = Some(Popup::Themes { list, open, sel });
+        self.preview();
     }
 
     fn devices(&mut self) {
@@ -535,33 +619,7 @@ impl App {
                 }
                 self.popup = Some(Popup::Lyrics { song, query, typing, found, sel });
             }
-            Popup::Themes { list, mut sel } => {
-                let n = list.len() + 1;
-                match k.code {
-                    KeyCode::Char('j') | KeyCode::Down => sel = (sel + 1) % n,
-                    KeyCode::Char('k') | KeyCode::Up => sel = (sel + n - 1) % n,
-                    KeyCode::Enter | KeyCode::Char(' ') if sel == 0 => self.now.send(Cmd::CoverColors(None)),
-                    KeyCode::Enter => match &list[sel - 1] {
-                        (name, Ok(_)) => {
-                            let name = name.clone();
-                            if name == self.now.st.theme {
-                                self.now.colors();
-                            }
-                            return self.now.send(Cmd::Theme(name));
-                        }
-                        (_, Err(e)) => self.now.say(e.clone()),
-                    },
-                    KeyCode::Char('n') => {
-                        let base = sel.checked_sub(1).map_or(self.now.st.theme.clone(), |i| list[i].0.clone());
-                        self.popup = Some(Popup::NewTheme { name: String::new(), base });
-                        return;
-                    }
-                    KeyCode::Esc | KeyCode::Char('q' | 'T') => return self.now.colors(),
-                    _ => {}
-                }
-                self.popup = Some(Popup::Themes { list, sel });
-                self.preview();
-            }
+            Popup::Themes { list, open, sel } => self.theme_key(k.code, list, open, sel),
             Popup::Devices { found, mut sel } => {
                 let list = found.as_ref().and_then(|f| f.as_ref().ok()).map_or(&[][..], |v| v);
                 let n = list.len() + 2;
@@ -603,6 +661,15 @@ impl App {
             }
             Some(Popup::Rename { id, name }) if !name.trim().is_empty() => {
                 self.change(true, format!("renamed to {}", name.trim()), move |yt| yt.playlist_rename(&id, name.trim()));
+            }
+            Some(Popup::InstallTheme { from }) if !from.trim().is_empty() => {
+                self.now.colors();
+                self.now.say("installing the theme…");
+                let tx = self.now.tx.clone();
+                std::thread::spawn(move || {
+                    let r = theme::install(&from, None);
+                    tx.send(Ui::Installed(r))
+                });
             }
             Some(Popup::NewTheme { name, base }) => match theme::create(&name, &base) {
                 Ok(n) => {
@@ -1288,20 +1355,38 @@ impl App {
                 heading = format!("New theme, starting from {}", if base.is_empty() { theme::DEFAULT } else { base });
                 (heading.as_str(), vec![field(name), Line::raw(""), Line::styled(" enter create · esc cancel", gray)], None, enter)
             }
-            Popup::Themes { list, sel } => {
+            Popup::InstallTheme { from } => {
+                // The end is what one is typing or has just pasted.
+                let shown: String = from.chars().skip(from.chars().count().saturating_sub(60)).collect();
+                ("Install a theme: file or https link", vec![field(&shown), Line::raw(""), Line::styled(" enter install · esc cancel", gray)], None, enter)
+            }
+            Popup::Themes { list, open, sel } => {
                 let s = &self.now.st;
                 let now = if s.theme.is_empty() { theme::DEFAULT } else { &s.theme };
                 let dot = |on: bool| if on { "●" } else { "○" };
-                let mut l = vec![Line::from(format!(" {} colors from the cover art: {}", dot(s.cover_colors), if s.cover_colors { "on" } else { "off" }))];
-                l.extend(list.iter().map(|(n, t)| {
-                    let mut v = vec![Span::raw(format!(" {} {} ", dot(n == now), fit(n, 24)))];
-                    match t {
-                        Ok(t) => v.extend([t.accent, t.bars[0], t.bars[1], t.bars[2], t.soft, t.dim].map(|c| Span::styled("███", Style::new().fg(c).bg(t.background)))),
-                        Err(_) => v.push("has a mistake".fg(theme::current().warning)),
+                let l = theme_rows(list, open).into_iter().map(|r| match r {
+                    ThemeRow::Cover => Line::from(format!(" {} colors from the cover art: {}", dot(s.cover_colors), if s.cover_colors { "on" } else { "off" })),
+                    ThemeRow::Folder(f) => {
+                        let n = list.iter().filter(|t| t.folder == Folder::ALL[f]).count();
+                        let used = list.iter().any(|t| t.folder == Folder::ALL[f] && t.name == now);
+                        let mark = if used && !open[f] { format!("  ● {now}") } else { String::new() };
+                        Line::from(format!(" {} {} ({n}){mark}", if open[f] { "▾" } else { "▸" }, Folder::ALL[f].title())).bold()
                     }
-                    Line::from(v)
-                }));
-                ("Themes  [n make your own]", l, Some(*sel), None)
+                    ThemeRow::Hint(f) => Line::styled(format!("     {}", Folder::ALL[f].hint()), gray),
+                    ThemeRow::Theme(i) => {
+                        let t = &list[i];
+                        let mut v = vec![Span::raw(format!("   {} {} ", dot(t.name == now), fit(&t.name, 20)))];
+                        match &t.theme {
+                            Ok(c) => v.extend([c.accent, c.bars[0], c.bars[1], c.bars[2], c.soft, c.dim].map(|x| Span::styled("███", Style::new().fg(x).bg(c.background)))),
+                            Err(_) => v.push("has a mistake".fg(theme::current().warning)),
+                        }
+                        if !t.author.is_empty() {
+                            v.push(format!(" by {}", fit(&t.author, 14)).into());
+                        }
+                        Line::from(v)
+                    }
+                });
+                ("Themes  [n make your own · i install]", l.collect(), Some(*sel), None)
             }
             Popup::Devices { found, sel } => {
                 let s = &self.now.st;
@@ -1328,7 +1413,9 @@ impl App {
         };
         let a = f.area();
         let w = if matches!(p, Popup::Menu { .. }) { 34 } else { 66 }.min(a.width);
-        let h = (lines.len() as u16 + 2).min(a.height);
+        // Folders open and close under the mouse, so that popup must not change its size.
+        let rows = if matches!(p, Popup::Themes { .. }) { 30 } else { lines.len() as u16 };
+        let h = (rows + 2).min(a.height);
         let r = Rect { x: a.x + (a.width - w) / 2, y: a.y + (a.height - h) / 2, width: w, height: h };
         let b = frame(title, true);
         let i = b.inner(r);
@@ -1338,7 +1425,8 @@ impl App {
         f.render_widget(Clear, r);
         self.now.paint(f, r);
         f.render_widget(b, r);
-        let skip = mark.map_or(0, |m| scroll(0, m, i.height as usize));
+        let most = lines.len().saturating_sub(i.height as usize);
+        let skip = mark.map_or(0, |m| scroll(0, m, i.height as usize)).min(most);
         for (y, (n, l)) in lines.into_iter().enumerate().skip(skip).take(i.height as usize).enumerate() {
             let st = if mark == Some(n) { Style::new().fg(theme::current().selected).bg(accent()) } else { Style::new() };
             let r = Rect { y: i.y + y as u16, height: 1, ..i };

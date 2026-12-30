@@ -25,20 +25,75 @@ pub struct Theme {
 
 pub const DEFAULT: &str = "purple";
 
-const BUILT_IN: &[(&str, &str)] = &[
-    (DEFAULT, "accent=magenta\nbars=#5a6eff #c850f0 #ff5a78"),
-    ("ocean", "accent=#4cc2ff\nbars=#2563eb #22b8e6 #7ff0dc"),
-    ("forest", "accent=#7bd88f\nbars=#1f8a5b #7bd88f #e3e86b"),
-    ("sunset", "accent=#ff9d5c\nbars=#d6336c #ff7a45 #ffd45e"),
-    ("rose", "accent=#ff8fb8\nbars=#a855f7 #ff6fa5 #ffc2d4"),
-    ("mint", "accent=#5eead4\nbars=#0e7490 #2dd4bf #bbf7d0"),
-    ("mono", "accent=#e6e6e6\nheart=#e6e6e6\nwarning=#e6e6e6\nbars=#6b6b6b #a8a8a8 #f2f2f2"),
-    ("catppuccin", "accent=#cba6f7\ntext=#cdd6f4\nsoft=#a6adc8\ndim=#6c7086\nbackground=#1e1e2e\nwarning=#f9e2af\nheart=#f38ba8\nbars=#89b4fa #cba6f7 #f5c2e7"),
-    ("dracula", "accent=#ff79c6\ntext=#f8f8f2\nsoft=#bfc3d9\ndim=#6272a4\nbackground=#282a36\nwarning=#f1fa8c\nheart=#ff5555\nbars=#8be9fd #bd93f9 #ff79c6"),
-    ("gruvbox", "accent=#fabd2f\ntext=#ebdbb2\nsoft=#bdae93\ndim=#7c6f64\nbackground=#282828\nwarning=#fe8019\nheart=#fb4934\nbars=#8ec07c #fabd2f #fb4934"),
-    ("nord", "accent=#88c0d0\ntext=#eceff4\nsoft=#d8dee9\ndim=#66718a\nbackground=#2e3440\nwarning=#ebcb8b\nheart=#bf616a\nbars=#5e81ac #88c0d0 #a3be8c"),
-    ("tokyo-night", "accent=#7aa2f7\ntext=#c0caf5\nsoft=#a9b1d6\ndim=#565f89\nbackground=#1a1b26\nwarning=#e0af68\nheart=#f7768e\nbars=#7dcfff #7aa2f7 #bb9af7"),
-    ("paper", "accent=#9a3fb5\ntext=#2b2b2b\nsoft=#5a5a5a\ndim=#9a958a\nbackground=#f7f3e9\nwarning=#a85b00\nheart=#c62839\nbars=#3b6fd4 #9a3fb5 #d6336c"),
+/// How the picker groups themes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Folder {
+    /// Well-known terminal color schemes.
+    Defaults,
+    /// Designed for MuseX.
+    Official,
+    /// Made by others and installed.
+    Community,
+    /// Made by the user.
+    Custom,
+}
+
+impl Folder {
+    pub const ALL: [Folder; 4] = [Folder::Defaults, Folder::Official, Folder::Community, Folder::Custom];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Folder::Defaults => "Defaults",
+            Folder::Official => "MuseX Official",
+            Folder::Community => "Community",
+            Folder::Custom => "Custom",
+        }
+    }
+
+    /// Shown while there is nothing in it.
+    pub fn hint(self) -> &'static str {
+        match self {
+            Folder::Community => "press i to install a theme from a file or link",
+            _ => "press n on any theme to make your own from it",
+        }
+    }
+}
+
+use Folder::{Defaults, Official};
+
+const BUILT_IN: &[(Folder, &str, &str)] = &[
+    (Defaults, "catppuccin", "accent=#cba6f7\ntext=#cdd6f4\nsoft=#a6adc8\ndim=#6c7086\nbackground=#1e1e2e\nwarning=#f9e2af\nheart=#f38ba8\nbars=#89b4fa #cba6f7 #f5c2e7"),
+    (Defaults, "dracula", "accent=#ff79c6\ntext=#f8f8f2\nsoft=#bfc3d9\ndim=#6272a4\nbackground=#282a36\nwarning=#f1fa8c\nheart=#ff5555\nbars=#8be9fd #bd93f9 #ff79c6"),
+    (Defaults, "gruvbox", "accent=#fabd2f\ntext=#ebdbb2\nsoft=#bdae93\ndim=#7c6f64\nbackground=#282828\nwarning=#fe8019\nheart=#fb4934\nbars=#8ec07c #fabd2f #fb4934"),
+    (Defaults, "nord", "accent=#88c0d0\ntext=#eceff4\nsoft=#d8dee9\ndim=#66718a\nbackground=#2e3440\nwarning=#ebcb8b\nheart=#bf616a\nbars=#5e81ac #88c0d0 #a3be8c"),
+    (Defaults, "tokyo-night", "accent=#7aa2f7\ntext=#c0caf5\nsoft=#a9b1d6\ndim=#565f89\nbackground=#1a1b26\nwarning=#e0af68\nheart=#f7768e\nbars=#7dcfff #7aa2f7 #bb9af7"),
+    // These keep the terminal's own background.
+    (Official, DEFAULT, "accent=magenta\nbars=#5a6eff #c850f0 #ff5a78"),
+    (Official, "ocean", "accent=#4cc2ff\nbars=#2563eb #22b8e6 #7ff0dc"),
+    (Official, "forest", "accent=#7bd88f\nbars=#1f8a5b #7bd88f #e3e86b"),
+    (Official, "sunset", "accent=#ff9d5c\nbars=#d6336c #ff7a45 #ffd45e"),
+    (Official, "rose", "accent=#ff8fb8\nbars=#a855f7 #ff6fa5 #ffc2d4"),
+    (Official, "mint", "accent=#5eead4\nbars=#0e7490 #2dd4bf #bbf7d0"),
+    (Official, "mono", "accent=#e6e6e6\nheart=#e6e6e6\nwarning=#e6e6e6\nbars=#6b6b6b #a8a8a8 #f2f2f2"),
+    // Old screens and machines.
+    (Official, "retro", "accent=#ffb000\ntext=#ffc65c\nsoft=#d08f1e\ndim=#8a5c10\nbackground=#140c02\nwarning=#ffe0a0\nheart=#ff6a1f\nbars=#8a4b00 #ffb000 #ffe9b0"),
+    (Official, "phosphor", "accent=#4dff7c\ntext=#8df5a5\nsoft=#4bb868\ndim=#2c7a42\nbackground=#020d05\nwarning=#d6ff8a\nheart=#c8ffd4\nbars=#0f6b2c #2fe063 #c8ffd4"),
+    (Official, "arcade", "accent=#ffe600\ntext=#f4f4ff\nsoft=#8fd3ff\ndim=#5a5fd0\nbackground=#05051a\nwarning=#ff9f1c\nheart=#ff2e4d\nbars=#2743ff #ff3dbb #ffe600"),
+    // Cyberpunk.
+    (Official, "cyber-edge", "accent=#fcee0a\ntext=#e8f7f8\nsoft=#5ce1e6\ndim=#7c7a2c\nbackground=#0c0c10\nwarning=#ff5a36\nheart=#ff003c\nbars=#ff003c #fcee0a #00f0ff"),
+    (Official, "cyber-neon", "accent=#ff2bd6\ntext=#f3e6ff\nsoft=#3df2ff\ndim=#7a4aa8\nbackground=#120622\nwarning=#ffd23f\nheart=#ff3864\nbars=#00e5ff #8a3dff #ff2bd6"),
+    (Official, "cyber-acid", "accent=#b6ff00\ntext=#e4f5d5\nsoft=#84c98b\ndim=#4a7a3c\nbackground=#070c08\nwarning=#ffe14d\nheart=#ff3d81\nbars=#00a86b #b6ff00 #f4ff8a"),
+    (Official, "cyber-crimson", "accent=#ff4152\ntext=#ffe3e0\nsoft=#d99a96\ndim=#8f4048\nbackground=#120508\nwarning=#ffb347\nheart=#ffd0d0\nbars=#6b0f2a #ff2a3f #ff9e4a"),
+    (Official, "cyber-ice", "accent=#7de3ff\ntext=#e6f1ff\nsoft=#a7b4e8\ndim=#566aa8\nbackground=#070b1a\nwarning=#ffd166\nheart=#ff5fa2\nbars=#4b3dff #4cb8ff #e3fbff"),
+    // Moods.
+    (Official, "vaporwave", "accent=#ff8ad8\ntext=#f7e9ff\nsoft=#8ee6f0\ndim=#7d6bb0\nbackground=#241a3e\nwarning=#fff3a3\nheart=#ff6b9d\nbars=#5ee7e7 #b48cff #ff8ad8"),
+    (Official, "synthwave", "accent=#ff9142\ntext=#ffeaf4\nsoft=#d79be0\ndim=#8152a0\nbackground=#1c0f33\nwarning=#ffe066\nheart=#ff4f8b\nbars=#7b2ff7 #ff3f9a #ffc145"),
+    (Official, "aurora", "accent=#6ff2b4\ntext=#e4f4f1\nsoft=#9fc4d4\ndim=#4f7488\nbackground=#08171f\nwarning=#f6e58d\nheart=#ff8fab\nbars=#7c5cff #37d6b0 #c6ff9e"),
+    (Official, "midnight", "accent=#a9b8ff\ntext=#dfe3f5\nsoft=#99a1c4\ndim=#565d84\nbackground=#090b14\nwarning=#e8c78a\nheart=#ec7fa0\nbars=#2f3f8f #7086f0 #dbe2ff"),
+    (Official, "vinyl", "accent=#ee5c48\ntext=#f1e7d3\nsoft=#bfb29b\ndim=#786d5e\nbackground=#151312\nwarning=#e6b450\nheart=#ee5c48\nbars=#8c2f25 #ee5c48 #f1e7d3"),
+    (Official, "coffee", "accent=#e0a872\ntext=#f0e2d2\nsoft=#c4a88e\ndim=#836a57\nbackground=#1f1612\nwarning=#f0cf80\nheart=#e2725b\nbars=#7a4a2b #d0915a #f7e3c4"),
+    (Official, "paper", "accent=#9a3fb5\ntext=#2b2b2b\nsoft=#5a5a5a\ndim=#9a958a\nbackground=#f7f3e9\nwarning=#a85b00\nheart=#c62839\nbars=#3b6fd4 #9a3fb5 #d6336c"),
+    (Official, "sakura", "accent=#c2336f\ntext=#43303a\nsoft=#7a5867\ndim=#a88595\nbackground=#fff1f5\nwarning=#a65300\nheart=#d61f4e\nbars=#8fb573 #ee7fa8 #c2336f"),
 ];
 
 static NOW: LazyLock<RwLock<Theme>> = LazyLock::new(|| RwLock::new(load(DEFAULT).unwrap()));
@@ -127,6 +182,17 @@ fn readable_on(c: (u8, u8, u8)) -> Color {
     if luminance(c) > 0.18 { Color::Rgb(16, 16, 16) } else { Color::Rgb(250, 250, 250) }
 }
 
+/// Text, soft, dim and warning colors that can be read on a background.
+fn on_background(b: (u8, u8, u8)) -> [Color; 4] {
+    let light = luminance(b) > 0.18;
+    let ink = if light { (16, 16, 16) } else { (250, 250, 250) };
+    let mix = |part: f32| {
+        let m = |x: u8, y: u8| (x as f32 * part + y as f32 * (1.0 - part)) as u8;
+        color((m(ink.0, b.0), m(ink.1, b.1), m(ink.2, b.2)))
+    };
+    [mix(0.92), mix(0.72), mix(0.45), color(if light { (110, 60, 0) } else { (255, 209, 102) })]
+}
+
 fn bars_from(c: (u8, u8, u8)) -> [Color; 3] {
     let (h, s, l) = hsl(c);
     [rgb_of(h - 45.0, s, l * 0.72), c, rgb_of(h + 35.0, s, (l * 1.12).min(0.88))].map(color)
@@ -136,6 +202,12 @@ fn bars_from(c: (u8, u8, u8)) -> [Color; 3] {
 
 /// `name = color` per line. Lines starting with # are comments.
 fn parse(text: &str) -> Result<Theme, String> {
+    parse_all(text).map(|t| t.0)
+}
+
+/// Also returns who made it.
+fn parse_all(text: &str) -> Result<(Theme, String), String> {
+    let mut author = String::new();
     let mut v: [Option<Color>; 8] = [None; 8];
     let mut bars = None;
     const KEYS: [&str; 8] = ["accent", "text", "soft", "dim", "selected", "background", "warning", "heart"];
@@ -155,27 +227,36 @@ fn parse(text: &str) -> Result<Theme, String> {
             short.map_or(s.to_string(), |h| format!("#{h}")).parse::<Color>().map_err(|_| bad(format!("'{s}' is not a color; use #rrggbb, a name like cyan, or none")))
         };
         let k = k.trim().to_lowercase();
-        if k == "bars" {
+        if k == "author" {
+            // Shown on screen, so nothing that could upset a terminal.
+            author = val.trim().trim_matches('"').chars().filter(|c| !c.is_control()).take(40).collect();
+        } else if k == "bars" {
             let c = val.split_whitespace().map(one).collect::<Result<Vec<_>, _>>()?;
             bars = Some(<[Color; 3]>::try_from(c).map_err(|_| bad("bars needs three colors, from bottom to top".into()))?);
         } else {
-            let i = KEYS.iter().position(|x| *x == k).ok_or_else(|| bad(format!("unknown setting '{k}'; there are {}, bars", KEYS.join(", "))))?;
+            let i = KEYS.iter().position(|x| *x == k).ok_or_else(|| bad(format!("unknown setting '{k}'; there are {}, bars, author", KEYS.join(", "))))?;
             v[i] = Some(one(val.trim())?);
         }
     }
     let accent = v[0].unwrap_or(Color::Magenta);
     let rgb = if let Color::Rgb(r, g, b) = accent { Some((r, g, b)) } else { None };
-    Ok(Theme {
+    // The terminal's own text colors only suit the terminal's own background.
+    let [text, soft, dim, warning] = match v[5] {
+        Some(Color::Rgb(r, g, b)) => on_background((r, g, b)),
+        _ => [Color::Reset, Color::Gray, Color::DarkGray, Color::Yellow],
+    };
+    let t = Theme {
         accent,
-        text: v[1].unwrap_or(Color::Reset),
-        soft: v[2].unwrap_or(Color::Gray),
-        dim: v[3].unwrap_or(Color::DarkGray),
+        text: v[1].unwrap_or(text),
+        soft: v[2].unwrap_or(soft),
+        dim: v[3].unwrap_or(dim),
         selected: v[4].unwrap_or(rgb.map_or(Color::Black, readable_on)),
         background: v[5].unwrap_or(Color::Reset),
-        warning: v[6].unwrap_or(Color::Yellow),
+        warning: v[6].unwrap_or(warning),
         heart: v[7].unwrap_or(Color::Red),
         bars: bars.unwrap_or(rgb.map_or([accent; 3], bars_from)),
-    })
+    };
+    Ok((t, author))
 }
 
 fn write(t: &Theme) -> String {
@@ -192,7 +273,7 @@ fn write(t: &Theme) -> String {
         ("bars", t.bars.map(c).join(" "), "visualizer: bottom, middle, top"),
     ];
     let mut s = String::from(
-        "# A MuseX theme. Save this file to see changes at once in an open player.\n# Colors: #rrggbb, a terminal color such as cyan or lightred, or none.\n# Delete any line to have that color chosen for you; accent alone is enough.\n",
+        "# A MuseX theme. Save this file to see changes at once in an open player.\n# Colors: #rrggbb, a terminal color such as cyan or lightred, or none.\n# Delete any line to have that color chosen for you; accent alone is enough.\n\n# your name, if you want to share it\n# author = \n",
     );
     for (k, v, about) in rows {
         s += &format!("\n# {about}\n{k} = {v}\n");
@@ -200,48 +281,146 @@ fn write(t: &Theme) -> String {
     s
 }
 
-// ---------------------------------------------------------------- the user's themes
+// ---------------------------------------------------------------- theme files
 
-fn dir() -> PathBuf {
-    config_dir().join("themes")
+const MAX_SIZE: u64 = 64 << 10;
+
+/// Custom themes lie here, installed ones in a folder of their own.
+fn dir(f: Folder) -> PathBuf {
+    let d = config_dir().join("themes");
+    if f == Folder::Community { d.join("community") } else { d }
 }
 
-/// File of a theme the user made.
+fn path(f: Folder, name: &str) -> PathBuf {
+    dir(f).join(format!("{name}.theme"))
+}
+
+/// Where a custom or installed theme is.
 pub fn file(name: &str) -> Option<PathBuf> {
     let ok = !name.is_empty() && !name.starts_with('.') && !name.contains('/');
-    Some(dir().join(format!("{name}.theme"))).filter(|p| ok && p.is_file())
+    [Folder::Custom, Folder::Community].into_iter().map(|f| path(f, name)).find(|p| ok && p.is_file())
+}
+
+fn read(name: &str) -> Result<(Theme, String), String> {
+    let name = if name.is_empty() { DEFAULT } else { name };
+    if let Some((.., t)) = BUILT_IN.iter().find(|t| t.1 == name) {
+        return parse_all(t);
+    }
+    let p = file(name).ok_or_else(|| format!("there is no theme '{name}'"))?;
+    std::fs::read_to_string(p).map_err(|e| e.to_string()).and_then(|t| parse_all(&t)).map_err(|e| format!("theme {name}, {e}"))
 }
 
 pub fn load(name: &str) -> Result<Theme, String> {
-    let name = if name.is_empty() { DEFAULT } else { name };
-    if let Some((_, t)) = BUILT_IN.iter().find(|t| t.0 == name) {
-        return parse(t);
-    }
-    let p = file(name).ok_or_else(|| format!("there is no theme '{name}'"))?;
-    std::fs::read_to_string(p).map_err(|e| e.to_string()).and_then(|t| parse(&t)).map_err(|e| format!("theme {name}, {e}"))
+    read(name).map(|t| t.0)
 }
 
-/// Built-in themes, then the user's.
-pub fn names() -> Vec<String> {
-    let files = std::fs::read_dir(dir()).into_iter().flatten().flatten();
-    let mut own: Vec<String> = files.filter_map(|f| f.file_name().to_str()?.strip_suffix(".theme").map(String::from)).filter(|n| file(n).is_some()).collect();
-    own.sort();
-    BUILT_IN.iter().map(|t| t.0.to_string()).chain(own).collect()
+pub struct Entry {
+    pub folder: Folder,
+    pub name: String,
+    pub author: String,
+    pub theme: Result<Theme, String>,
+}
+
+/// All themes, in the order of the folders.
+pub fn all() -> Vec<Entry> {
+    let mut v: Vec<(Folder, String)> = BUILT_IN.iter().map(|t| (t.0, t.1.to_string())).collect();
+    for f in [Folder::Community, Folder::Custom] {
+        let files = std::fs::read_dir(dir(f)).into_iter().flatten().flatten();
+        let mut own: Vec<String> = files.filter_map(|e| e.file_name().to_str()?.strip_suffix(".theme").map(String::from)).collect();
+        own.sort();
+        // A name stands for one theme only, whatever was copied into the folders.
+        v.extend(own.into_iter().filter(|n| file(n) == Some(path(f, n)) && BUILT_IN.iter().all(|t| t.1 != n)).map(|n| (f, n)));
+    }
+    v.into_iter()
+        .map(|(folder, name)| {
+            let (theme, author) = read(&name).map_or_else(|e| (Err(e), String::new()), |(t, a)| (Ok(t), a));
+            Entry { folder, name, author, theme }
+        })
+        .collect()
+}
+
+fn folder_of(name: &str) -> Option<Folder> {
+    all().iter().find(|e| e.name == name).map(|e| e.folder)
+}
+
+/// Turn what someone typed into a file name.
+fn slug(name: &str) -> Result<String, String> {
+    let s: String = name.trim().to_lowercase().chars().map(|c| if c.is_alphanumeric() || c == '_' { c } else { '-' }).take(40).collect();
+    let s = s.trim_matches('-').to_string();
+    match s.as_str() {
+        "" => Err("a theme needs a name".into()),
+        "new" | "cover" | "install" | "remove" => Err(format!("a theme cannot be called '{s}'")),
+        _ => Ok(s),
+    }
+}
+
+fn save(f: Folder, name: &str, text: &str) -> Result<(), String> {
+    std::fs::create_dir_all(dir(f)).and_then(|_| std::fs::write(path(f, name), text)).map_err(|e| format!("could not save the theme: {e}"))
 }
 
 /// Make a new theme that starts as a copy of `base`. Returns its final name.
 pub fn create(name: &str, base: &str) -> Result<String, String> {
-    let name: String = name.trim().to_lowercase().chars().map(|c| if c.is_alphanumeric() || c == '_' { c } else { '-' }).collect();
-    let name = name.trim_matches('-').to_string();
-    if name.is_empty() {
-        return Err("a theme needs a name".into());
+    let name = slug(name)?;
+    if folder_of(&name).is_some() {
+        return Err(format!("there is already a theme '{name}'"));
     }
-    if names().contains(&name) || matches!(name.as_str(), "new" | "cover") {
-        return Err(format!("the name '{name}' is taken"));
-    }
-    let t = load(base)?;
-    std::fs::create_dir_all(dir()).and_then(|_| std::fs::write(dir().join(format!("{name}.theme")), write(&t))).map_err(|e| format!("could not write the theme: {e}"))?;
+    save(Folder::Custom, &name, &write(&load(base)?))?;
     Ok(name)
+}
+
+/// Add a theme from a file or an https link to the community folder, or update it there.
+/// Returns its name, which comes from the file unless given.
+pub fn install(from: &str, name: Option<&str>) -> Result<String, String> {
+    let from = from.trim().trim_matches(['"', '\'']);
+    let text = if from.starts_with("https://") {
+        download(&raw_link(from))?
+    } else if from.contains("://") {
+        return Err("only https links are supported".into());
+    } else {
+        let p = match from.strip_prefix("~/") {
+            Some(rest) => PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(rest),
+            None => from.into(),
+        };
+        let m = std::fs::metadata(&p).map_err(|e| format!("{from}: {e}"))?;
+        if !m.is_file() || m.len() > MAX_SIZE {
+            return Err(format!("{from} is not a theme file"));
+        }
+        std::fs::read_to_string(&p).map_err(|e| format!("{from}: {e}"))?
+    };
+    // Without any setting, every text of comments would pass.
+    let empty = text.lines().all(|l| l.trim().is_empty() || l.trim().starts_with('#'));
+    parse(&text).and_then(|_| if empty { Err("it is empty".into()) } else { Ok(()) }).map_err(|e| format!("that is not a MuseX theme ({e})"))?;
+    let last = from.split(['?', '#']).next().unwrap_or_default().trim_end_matches('/').rsplit('/').next().unwrap_or_default();
+    let name = slug(name.unwrap_or(last.rsplit_once('.').map_or(last, |n| n.0)))?;
+    match folder_of(&name) {
+        None | Some(Folder::Community) => save(Folder::Community, &name, &text)?,
+        Some(f) => return Err(format!("there is already a theme '{name}' in {}; install it under another name: musex theme install LINK NAME", f.title())),
+    }
+    Ok(name)
+}
+
+/// The file behind a GitHub page.
+fn raw_link(url: &str) -> String {
+    match url.strip_prefix("https://github.com/").and_then(|p| p.split_once("/blob/")) {
+        Some((repo, file)) => format!("https://raw.githubusercontent.com/{repo}/{file}"),
+        None => url.into(),
+    }
+}
+
+fn download(url: &str) -> Result<String, String> {
+    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(15))).https_only(true).build().into();
+    let mut r = agent.get(url).call().map_err(|e| format!("could not download the theme: {e}"))?;
+    r.body_mut().with_config().limit(MAX_SIZE).read_to_string().map_err(|e| format!("could not download the theme: {e}"))
+}
+
+/// Remove an installed theme.
+pub fn remove(name: &str) -> Result<(), String> {
+    match folder_of(name) {
+        Some(Folder::Community) => std::fs::remove_file(path(Folder::Community, name)).map_err(|e| e.to_string()),
+        Some(Folder::Custom) => Err(format!("'{name}' is your own theme; delete {} if you no longer want it", path(Folder::Custom, name).display())),
+        Some(_) => Err(format!("'{name}' is built in")),
+        None => Err(format!("there is no theme '{name}'")),
+    }
 }
 
 // ---------------------------------------------------------------- cover art
@@ -343,14 +522,45 @@ mod tests {
     use super::*;
 
     #[test]
-    fn built_in_themes_are_valid_and_survive_copying() {
-        for (name, _) in BUILT_IN {
-            let t = load(name).unwrap_or_else(|e| panic!("{name}: {e}"));
+    fn built_in_themes_are_valid_readable_and_survive_copying() {
+        let rgb = |c| if let Color::Rgb(r, g, b) = c { Some((r, g, b)) } else { None };
+        for (i, (_, name, text)) in BUILT_IN.iter().enumerate() {
+            assert!(BUILT_IN[..i].iter().all(|t| t.1 != *name) && slug(name).as_deref() == Ok(name), "{name}");
+            let t = parse(text).unwrap_or_else(|e| panic!("{name}: {e}"));
             assert_eq!(parse(&write(&t)).unwrap(), t, "{name}");
-            if let (Color::Rgb(a, b, c), Color::Rgb(x, y, z)) = (t.accent, t.background) {
-                assert!(contrast((a, b, c), (x, y, z)) > 4.5, "{name}");
+            let back = rgb(t.background).unwrap_or((24, 24, 24));
+            for (what, c, on, min) in [
+                ("accent", t.accent, back, 4.5),
+                ("text", t.text, back, 7.0),
+                ("soft", t.soft, back, 4.5),
+                ("dim", t.dim, back, 2.5),
+                ("warning", t.warning, back, 4.5),
+                ("heart", t.heart, back, 3.0),
+                ("selected", t.selected, rgb(t.accent).unwrap_or((255, 255, 255)), 4.5),
+            ] {
+                if let Some(c) = rgb(c) {
+                    let have = contrast(c, on);
+                    assert!(have >= min, "{name}: {what} has contrast {have:.1}, needs {min}");
+                }
             }
         }
+    }
+
+    #[test]
+    fn missing_text_colors_suit_the_background() {
+        for back in [(16, 16, 24), (247, 243, 233), (255, 255, 255), (0, 0, 0), (40, 60, 110)] {
+            let [text, soft, dim, warning] = on_background(back).map(|c| if let Color::Rgb(r, g, b) = c { contrast((r, g, b), back) } else { 99.0 });
+            assert!(text >= 7.0 && soft >= 4.5 && dim >= 2.0 && warning >= 4.5, "{back:?}: {text} {soft} {dim} {warning}");
+        }
+    }
+
+    #[test]
+    fn names_and_links() {
+        assert_eq!(slug(" My Theme!").unwrap(), "my-theme");
+        assert!(slug("../..").is_err() && slug("Install").is_err());
+        assert_eq!(raw_link("https://github.com/a/b/blob/main/x/y.theme"), "https://raw.githubusercontent.com/a/b/main/x/y.theme");
+        assert_eq!(parse_all("author = \"Jo\x1b[2J\"\naccent=red").unwrap().1, "Jo[2J");
+        assert!(install("http://x.test/a.theme", None).unwrap_err().contains("https"));
     }
 
     #[test]

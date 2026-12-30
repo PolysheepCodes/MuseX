@@ -42,6 +42,8 @@ pub enum Ui {
     RemovedFromView(u64, String),
     /// Main color of a song's cover.
     Cover(String, Option<(u8, u8, u8)>),
+    /// Name of a theme that was installed.
+    Installed(Result<String, String>),
     /// The file of the current theme changed.
     ThemeFile,
     /// Cast devices on the network.
