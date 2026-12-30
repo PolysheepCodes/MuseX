@@ -84,6 +84,7 @@ old code, and windows talk to whichever daemon is running.
 | `src/ytm.rs` | YouTube Music API (InnerTube): search, browse, playlists, likes, radio, history, timed lyrics; `Source`, `Page` |
 | `src/lyrics.rs` | lyrics sources, matching, per-song choices and timing |
 | `src/auth.rs` | login in three ways, cookie filtering, account and brand channel choice |
+| `src/discord.rs` | current song on the Discord profile |
 | `src/theme.rs` | themes, theme file format, cover art color |
 | `src/now.rs` | what the window and the mini player share: `Now` (connection, state, lyrics, colors), widgets, mouse zones (`Hit`), player keys, text fitting |
 | `src/tui.rs` | the full window: `App`, views, popups, keys, mouse |
@@ -91,6 +92,7 @@ old code, and windows talk to whichever daemon is running.
 | `docs/THEMES.md` | guide for theme creators; keep it in step with `theme.rs`, including the messages it quotes |
 | `examples/lagoon.theme` | the guide's example, checked by a test. Its link is public, so do not move it |
 | `tools/harness.sh` | drives the real player in isolation, see [Testing](#testing) |
+| `tools/fake-discord.py` | stands in for Discord and prints what it is told to show |
 | `tools/cast-status.py` | shows whether a Cast device is in use |
 
 ## How things work
@@ -189,6 +191,21 @@ song ids; titles come from `Ytm::songs`.
 - Requests with a foreign web origin are refused, so web pages cannot start playback.
 - Useful when this breaks: the issues of `patrickkfkan/yt-cast-receiver` on GitHub.
 
+### Discord (`discord.rs`)
+
+Speaks to the Discord app through its Unix socket `discord-ipc-N` (little-endian opcode and length,
+then JSON): a handshake with the application id, then `SET_ACTIVITY`. No login or token is
+involved. The socket is looked for where Discord, Vesktop, Flatpak and Snap put it, and used only
+if it belongs to the user. `Player::show_on_discord` runs on every `sync` and passes a `Playing`
+with a calculated start time; Discord moves the progress bar itself, so an update is sent only when
+the song or that start changes (a seek). Paused means nothing is shown. The thread keeps to 5
+updates in 20 seconds, sends only the latest song after quick skips, and looks for a closed
+Discord every 15 seconds while a song plays. Texts must have 2 to 128 characters. Search
+results often lack the album, so it is looked up (`Ev::Album`) before the song is shown.
+
+The application id is public and decides the name shown. `APP_ID` is the built-in one; while it is
+empty, users have to set their own (`~/.config/musex/discord_id`).
+
 ### Themes (`theme.rs`)
 
 Themes are grouped by `Folder`: `Defaults` (known terminal schemes) and `Official` (made for
@@ -229,6 +246,7 @@ check all three places before choosing a key.
 | `~/.config/musex/cookies.txt` | login, 0600. Equivalent to a password. Comment lines hold the account number and brand channel |
 | `~/.config/musex/themes/*.theme` | the user's own themes (Custom) |
 | `~/.config/musex/themes/community/*.theme` | installed themes |
+| `~/.config/musex/discord_id` | the user's own Discord application id, if any |
 | `~/.config/musex/cache_mb` | cache limit; 1024 if missing |
 | `~/.local/state/musex/state.json` | queue, position, volume and all settings (`Saved` in `daemon.rs`) |
 | `~/.local/state/musex/lyrics/<id>.json` | chosen lyrics and timing shift |
@@ -299,6 +317,7 @@ accepted: these values are few and short-lived.
 | Downloads, cache, offline start | running program with the network disabled |
 | Casting: play, pause, seek, volume, next song, handing back | real Google TV with fixed volume |
 | Phone to MuseX | by the owner with a real phone |
+| Discord: song, album, seek, pause, Discord restarting | running program with `tools/fake-discord.py`; **not yet with the real Discord**, and `APP_ID` is still empty |
 | Themes, folders, installing from a file, live editing, cover colors | running program with screenshots |
 
 Measured before downloads, casting and themes were added: daemon about 11 MB and 0.8% CPU
@@ -374,6 +393,7 @@ All of this was built on 2026-12-30 or shortly before, before the repository's f
 9. Theme folders, installing community themes, 15 new official themes (retro, phosphor, arcade,
    five cyberpunk ones and others); text colors derived from the background when missing.
 10. Guide for theme creators and an example theme.
+11. Discord activity (`musex discord`).
 
 ## Origins and license
 

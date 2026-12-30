@@ -4,6 +4,7 @@ mod cast;
 mod client;
 mod daemon;
 mod decode;
+mod discord;
 mod lyrics;
 mod mini;
 mod model;
@@ -46,6 +47,8 @@ Control (for scripts and hotkeys)
   musex theme install FILE|LINK [NAME]   add a theme someone else made
   musex theme remove NAME   remove an installed theme
   musex theme cover on|off  take the colors from the cover art
+  musex discord on | off    show what you play on your Discord profile
+  musex discord id NUMBER   use your own Discord application for that
   musex cache [MB | clear]  size limit of the song cache (0 turns it off)
   musex status              one line, usable in a status bar
   musex quit                stop the music and the background player
@@ -108,6 +111,7 @@ fn run(args: &[String]) -> Result<(), String> {
         },
         Some("receive") => receive(rest.first().map(String::as_str)),
         Some("theme") => theme_cmd(&rest.iter().map(String::as_str).collect::<Vec<_>>()),
+        Some("discord") => discord_cmd(&rest.iter().map(String::as_str).collect::<Vec<_>>()),
         Some("cache") => cache(rest.first().map(String::as_str)),
         Some("volume") => one(match amount(rest)? {
             (n, true) => Cmd::VolumeBy(n as i32),
@@ -222,6 +226,49 @@ fn theme_cmd(args: &[&str]) -> Result<(), String> {
             println!("theme: {name}");
         }
     }
+    Ok(())
+}
+
+const NO_ID: &str = "Discord needs an application id, which also sets the name it shows:
+  1. open https://discord.com/developers/applications and create an application called MuseX
+  2. copy its Application ID
+  3. run: musex discord id NUMBER";
+
+fn discord_cmd(args: &[&str]) -> Result<(), String> {
+    match args {
+        [] if !(client::running() && client::send_once(&[])?.discord) => {
+            println!("off (musex discord on)");
+            return Ok(());
+        }
+        [] => {}
+        ["off"] => {
+            client::send_once(&[Cmd::Discord(false)])?;
+            println!("your songs are no longer shown on Discord");
+            return Ok(());
+        }
+        ["id", n] => {
+            discord::set_app_id(n)?;
+            client::send_once(&[Cmd::Discord(true)])?;
+        }
+        ["on"] if discord::app_id().is_empty() => return Err(NO_ID.into()),
+        ["on"] => _ = client::send_once(&[Cmd::Discord(true)])?,
+        _ => return Err("use `musex discord on`, `musex discord off` or `musex discord id NUMBER`".into()),
+    }
+    for _ in 0..30 {
+        match client::send_once(&[])?.discord_status.as_str() {
+            "" => std::thread::sleep(std::time::Duration::from_millis(200)),
+            discord::CONNECTED => {
+                println!("on: Discord shows the song while one is playing");
+                return Ok(());
+            }
+            _ if discord::app_id().is_empty() => return Err(NO_ID.into()),
+            e => {
+                println!("on, but {e}");
+                return Ok(());
+            }
+        }
+    }
+    println!("on, but Discord does not answer");
     Ok(())
 }
 

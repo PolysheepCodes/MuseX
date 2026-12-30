@@ -94,6 +94,9 @@ pub struct State {
     /// Name of the color theme, and whether covers change its colors.
     pub theme: String,
     pub cover_colors: bool,
+    /// Songs are shown on Discord, and how that is going.
+    pub discord: bool,
+    pub discord_status: String,
 }
 
 /// A Chromecast, Google TV or similar.
@@ -144,6 +147,8 @@ pub enum Cmd {
     Theme(String),
     /// Set, or with `None` toggle, colors that follow the cover art.
     CoverColors(Option<bool>),
+    /// Show songs on Discord. `true` also connects again.
+    Discord(bool),
     Quit,
 }
 

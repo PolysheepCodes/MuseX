@@ -102,6 +102,16 @@ name>" from the app's cast button when on the same network, or link with the TV 
 on your network can do the same. The setting is remembered, but phones only find MuseX while
 its background process runs, so add `musex receive on` to your autostart if you want it always.
 
+## Discord
+
+`musex discord on` shows what you play on your Discord profile: song, artist, album, cover and how
+far you are, with a link to the song. It disappears when you pause. It is off until you turn it
+on, needs the Discord app (or Vesktop, Legcord and similar) running on the same computer, and
+*Share my activity* must be enabled in Discord's activity privacy settings. Everyone who can see
+your profile sees the song. `musex discord` shows whether it works, `musex discord off` stops it.
+
+If it asks for an application id, it tells you how to get one; `musex discord id NUMBER` stores it.
+
 ## Themes
 
 `T` opens the theme picker, with a live preview as you move through it. Themes are in folders;
@@ -139,6 +149,7 @@ so that others can install them.
 | `cast.rs`, `receive.rs` | playing on a TV; being played to by a phone |
 | `ytm.rs`, `lyrics.rs` | YouTube Music API and lyrics |
 | `tui.rs`, `mini.rs`, `now.rs` | full window, mini player, shared widgets |
+| `discord.rs` | current song on the Discord profile |
 | `theme.rs` | color themes and cover art colors |
 | `auth.rs`, `client.rs`, `main.rs` | login, daemon connection, command line |
 

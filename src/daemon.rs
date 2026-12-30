@@ -3,6 +3,7 @@
 use crate::audio::{Ended, Meter, Output, Session};
 use crate::cast::{self, Cast};
 use crate::client;
+use crate::discord::{Discord, Playing};
 use crate::model::*;
 use crate::receive::{Ask, Receiver as Phones, Snap};
 use crate::resolve::{Job, Stream};
@@ -47,6 +48,10 @@ enum Ev {
     Handoff(u64, Vec<Item>, Option<(usize, u64)>),
     /// `None` if it was cancelled.
     Downloaded(Item, Option<Result<(), String>>),
+    /// Details of a song that was listed without its album; `None` if that failed.
+    Album(String, Option<Item>),
+    /// From the Discord connection with this number.
+    Discord(u64, String),
     Signal,
 }
 
@@ -71,6 +76,7 @@ struct Saved {
     receive: bool,
     theme: String,
     cover_colors: bool,
+    discord: bool,
 }
 
 struct Client {
@@ -137,6 +143,11 @@ struct Player {
     /// Kept here so that all windows look the same.
     theme: String,
     cover_colors: bool,
+    discord: Option<Discord>,
+    discord_no: u64,
+    discord_status: String,
+    /// Song whose album was looked up last, and whether the answer is still to come.
+    album_for: (String, bool),
 }
 
 pub fn run() -> Result<(), String> {
@@ -203,6 +214,10 @@ pub fn run() -> Result<(), String> {
         damaged: HashSet::new(),
         theme: s.theme,
         cover_colors: s.cover_colors,
+        discord: None,
+        discord_no: 0,
+        discord_status: String::new(),
+        album_for: Default::default(),
     };
     p.out.set_paused(true);
     store::clean_up();
@@ -210,6 +225,9 @@ pub fn run() -> Result<(), String> {
     p.download_more();
     if s.receive {
         p.receive(true);
+    }
+    if s.discord {
+        p.discord(true);
     }
     p.fetch_like();
     p.serve(rx);
@@ -364,6 +382,18 @@ impl Player {
             Ev::Cast(n, e) if n == self.cast_no => self.cast_event(e),
             Ev::Phone(n, a) if n == self.phones_no => self.ask(a),
             Ev::Cast(..) | Ev::Phone(..) => {}
+            Ev::Discord(n, s) if n == self.discord_no => self.discord_status = s,
+            Ev::Discord(..) => {}
+            Ev::Album(id, found) => {
+                if let Some(f) = found.filter(|f| !f.album.is_empty()) {
+                    for e in self.queue.iter_mut().filter(|e| e.item.id == id) {
+                        (e.item.album, e.item.album_id) = (f.album.clone(), f.album_id.clone());
+                    }
+                }
+                if self.album_for.0 == id {
+                    self.album_for.1 = false;
+                }
+            }
             Ev::Handoff(n, items, start) if n == self.handoff => self.take_over(items, start),
             Ev::Handoff(..) => {}
             Ev::Downloaded(t, r) => self.downloaded(t, r),
@@ -536,6 +566,10 @@ impl Player {
             }
             Cmd::CoverColors(on) => {
                 self.cover_colors = on.unwrap_or(!self.cover_colors);
+                self.save();
+            }
+            Cmd::Discord(on) => {
+                self.discord(on);
                 self.save();
             }
             Cmd::PairCode => {
@@ -1166,6 +1200,41 @@ impl Player {
         }
     }
 
+    // ---- Discord
+
+    fn discord(&mut self, on: bool) {
+        self.discord_no += 1;
+        self.discord_status.clear();
+        let (n, tx) = (self.discord_no, self.tx.clone());
+        // An old connection ends when it is replaced.
+        self.discord = on.then(|| Discord::new(move |s| _ = tx.send(Ev::Discord(n, s))));
+    }
+
+    fn show_on_discord(&mut self) {
+        if self.discord.is_none() {
+            return;
+        }
+        if let Some(id) = self.current().filter(|t| !self.paused && t.album.is_empty() && t.id != self.album_for.0).map(|t| t.id.clone()) {
+            self.album_for = (id.clone(), true);
+            let (yt, tx) = (self.yt.clone(), self.tx.clone());
+            std::thread::spawn(move || {
+                let found = yt.songs(std::slice::from_ref(&id)).ok().and_then(|v| v.into_iter().next());
+                let _ = tx.send(Ev::Album(id, found));
+                trim_heap();
+            });
+        }
+        let song = match self.current() {
+            Some(t) if !self.paused && self.album_for.1 && self.album_for.0 == t.id => return,
+            // Until the sound starts, the position is not known.
+            Some(_) if !self.paused && !self.audible => return,
+            Some(t) if !self.paused => Some(Playing::new(t.clone(), self.pos())),
+            _ => None,
+        };
+        if let Some(d) = &mut self.discord {
+            d.show(song);
+        }
+    }
+
     // ---- clients
 
     fn state(&self) -> State {
@@ -1191,11 +1260,14 @@ impl Player {
             phone: self.phone.clone(),
             theme: self.theme.clone(),
             cover_colors: self.cover_colors,
+            discord: self.discord.is_some(),
+            discord_status: self.discord_status.clone(),
         }
     }
 
     /// Broadcast the state if it changed. Clients advance the position themselves.
     fn sync(&mut self) {
+        self.show_on_discord();
         let s = self.state();
         let same = self.sent.as_ref().is_some_and(|o| {
             let drift = s.pos_ms.abs_diff(o.pos_ms);
@@ -1245,6 +1317,7 @@ impl Player {
             receive: self.phones.is_some(),
             theme: self.theme.clone(),
             cover_colors: self.cover_colors,
+            discord: self.discord.is_some(),
         };
         let r = private_dir(&state_dir()).and_then(|_| private_write(&state_dir().join("state.json"), &serde_json::to_vec(&s)?));
         if let Err(e) = r {
